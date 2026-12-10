@@ -164,7 +164,14 @@
         .accessibility-icon {
             display: inline-block;
             margin-left: 0.4rem;
-            font-size: 0.9rem;
+            vertical-align: baseline;
+        }
+
+        .accessibility-icon svg {
+            display: block;
+            width: 1.1em;
+            height: 0.8em;
+            fill: currentColor;
         }
 
         .train-track {
@@ -510,6 +517,13 @@
             }
         }
 
+        // Steps pictogram as used on the official VR platform displays
+        const STEPS_SVG = '<svg viewBox="0 0 22 16" aria-hidden="true">' +
+            '<rect x="0" y="7" width="3" height="3"/>' +
+            '<rect x="4" y="8" width="3" height="1.5"/>' +
+            '<path d="M8 16V13H12V9.5H16V6H22V16Z"/>' +
+            '</svg>';
+
         function decorateAccessibility(container, displayTrains) {
             displayTrains.forEach(dep => {
                 if (!dep.departureDate) return;
@@ -519,7 +533,7 @@
                         `.accessibility-icon[data-train="${dep.trainNumber}"]`
                     );
                     if (!icon) return;
-                    icon.textContent = '🪜';
+                    icon.innerHTML = STEPS_SVG;
                     icon.title = `Vanha juna, ei esteetön (${info.wagonTypes.join(', ')})`;
                 });
             });
