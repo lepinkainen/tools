@@ -2,5 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "python3 build.py",
   "outputDirectory": "dist",
-  "framework": null
+  "framework": null,
+  "git": {
+    "deploymentEnabled": {
+      "gh-pages": false
+    }
+  }
 }
