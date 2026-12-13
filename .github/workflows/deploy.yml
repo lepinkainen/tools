@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: gh-pages-deploy
+  group: gh-pages-deploy-main
   cancel-in-progress: false
 
 jobs:
@@ -72,5 +72,11 @@ jobs:
             echo "No changes to commit"
           else
             git commit -m "Deploy main branch to GitHub Pages"
-            git push origin gh-pages
+            for i in 1 2 3 4 5; do
+              if git push origin gh-pages; then pushed=1; break; fi
+              echo "Push rejected, rebasing onto latest gh-pages (attempt $i)"
+              git pull --rebase origin gh-pages
+              sleep $((i * 3))
+            done
+            [ "${pushed:-}" = 1 ] || { echo "Failed to push gh-pages"; exit 1; }
           fi
