@@ -407,6 +407,10 @@
         // Grace period in minutes: trains stay on the board this many minutes
         // after their expected departure time (scheduled + delay)
         const GRACE_PERIOD_MINUTES = 3;
+        // A train whose delay is unknown stays listed until it departs, but
+        // not forever: drop it this long after its scheduled time in case the
+        // departure never gets recorded.
+        const UNKNOWN_DELAY_MAX_MINUTES = 120;
 
         const STATIONS = {
             JP: { name: 'Järvenpää', elementId: 'jarvenpaa-trains', debugId: 'debug-jarvenpaa' },
@@ -655,12 +659,25 @@
 
                     const scheduledTime = new Date(departure.scheduledTime);
                     const delay = departure.differenceInMinutes || 0;
+                    // unknownDelay: the train has stopped reporting progress (e.g.
+                    // stuck somewhere), so differenceInMinutes is stale. The
+                    // official displays show "?" in that case.
+                    const unknownDelay = !departure.actualTime && !!departure.unknownDelay;
                     // Expected departure: recorded actual time once the train has
                     // departed, otherwise the scheduled time shifted by the live
                     // delay estimate. This matches the adjusted time shown on the row.
-                    const expectedTime = departure.actualTime
+                    let expectedTime = departure.actualTime
                         ? new Date(departure.actualTime)
                         : new Date(scheduledTime.getTime() + delay * 60 * 1000);
+                    // With an unknown delay the train hasn't left yet, so keep it
+                    // in the upcoming list (pinned to now) until it departs or the
+                    // cap runs out.
+                    if (unknownDelay) {
+                        const capMs = scheduledTime.getTime() + UNKNOWN_DELAY_MAX_MINUTES * 60 * 1000;
+                        if (now.getTime() < capMs) {
+                            expectedTime = new Date(Math.max(expectedTime.getTime(), now.getTime()));
+                        }
+                    }
 
                     return {
                         trainNumber: train.trainNumber,
@@ -668,6 +685,7 @@
                         scheduledTime: departure.scheduledTime,
                         actualTime: departure.actualTime || departure.scheduledTime,
                         delay: delay,
+                        unknownDelay: unknownDelay,
                         track: departure.commercialTrack || '-',
                         destination: destination,
                         cancelled: train.cancelled || departure.cancelled,
@@ -686,6 +704,7 @@
                 scheduled: formatTime(d.scheduledTime),
                 actual: formatTime(d.actualTime),
                 delay: d.delay,
+                unknownDelay: d.unknownDelay,
                 dest: d.destination + ' (' + getDestinationName(d.destination) + ')',
                 track: d.track,
                 cancelled: d.cancelled,
@@ -739,7 +758,10 @@
             container.innerHTML = displayTrains.map(dep => {
                 const pastClass = dep.isPast ? ' past-train' : '';
                 const cancelledClass = dep.cancelled ? ' cancelled-train' : '';
-                const adjustedTime = !dep.cancelled && dep.delay > 0 ? formatTime(getAdjustedTime(dep.scheduledTime, dep.delay)) : null;
+                const adjustedTime = dep.cancelled ? null
+                    : dep.unknownDelay ? '?'
+                    : dep.delay > 0 ? formatTime(getAdjustedTime(dep.scheduledTime, dep.delay))
+                    : null;
                 const timeHtml = adjustedTime
                     ? `<span class="train-time-original">${formatTime(dep.scheduledTime)}</span><span class="train-time-adjusted">${adjustedTime}</span>`
                     : formatTime(dep.scheduledTime);
